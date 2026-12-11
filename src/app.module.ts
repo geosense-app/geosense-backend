@@ -3,6 +3,8 @@ import { ConfigModule } from '@nestjs/config';
 import { configuration, validateEnv } from './config/configuration.js';
 import { MagmaModule } from './magma/magma.module.js';
 import { GeohazardModule } from './domains/geohazard/geohazard.module.js';
+import { GeospatialModule } from './domains/geospatial/geospatial.module.js';
+import { CapModule } from './domains/cap/cap.module.js';
 
 @Module({
   imports: [
@@ -12,7 +14,9 @@ import { GeohazardModule } from './domains/geohazard/geohazard.module.js';
       validate: validateEnv,
     }),
     MagmaModule,
-    GeohazardModule
+    GeohazardModule,
+    GeospatialModule,
+    CapModule
   ],
 })
 export class AppModule {}

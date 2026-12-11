@@ -56,4 +56,11 @@ export class MagmaCacheService implements OnModuleDestroy {
   onModuleDestroy() {
     clearInterval(this.sweeper);
   }
+  
+}
+
+export interface PublicRawResponse {
+  body: Buffer;
+  contentType: string;
+  status: number;
 }
