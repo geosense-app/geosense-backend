@@ -41,7 +41,7 @@ export interface CurahHujanResponse {
   sumber_url: string;
   latitude: number | null;
   longitude: number | null;
-  keterangan?: string;
+  keterangan: string | null;
 }
 
 export type KorelasiResponse = MappedEarthquakeResponse & {
@@ -111,7 +111,10 @@ export class KorelasiService {
         return this.withStale(this.cached.response, true);
       }
       throw new ServiceUnavailableException(
-        'Data gempa MAGMA sementara tidak tersedia.',
+        {
+          message: 'Data gempa MAGMA sementara tidak tersedia.',
+          code: 'MAGMA_DATA_UNAVAILABLE',
+        },
       );
     } finally {
       if (this.requestInFlight === request) {
@@ -217,6 +220,7 @@ export class KorelasiService {
       sumber_url: KorelasiService.OPEN_METEO_SOURCE_URL,
       latitude,
       longitude,
+      keterangan: null,
     };
   }
 

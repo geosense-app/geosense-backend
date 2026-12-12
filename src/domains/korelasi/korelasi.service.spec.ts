@@ -71,6 +71,22 @@ describe('KorelasiService', () => {
       latitude: null,
       longitude: null,
     });
+    expect(Object.keys(response)).toEqual([
+      'data',
+      'metadata',
+      'curah_hujan',
+    ]);
+    expect(Object.keys(response.curah_hujan)).toEqual([
+      'nilai',
+      'unit',
+      'waktu',
+      'interval_detik',
+      'sumber',
+      'sumber_url',
+      'latitude',
+      'longitude',
+      'keterangan',
+    ]);
     expect(httpGet).not.toHaveBeenCalled();
   });
 
@@ -105,7 +121,36 @@ describe('KorelasiService', () => {
       sumber_url: 'https://open-meteo.com/',
       latitude: -6.2,
       longitude: 106.8,
+      keterangan: null,
     });
+    expect(Object.keys(response)).toEqual([
+      'data',
+      'metadata',
+      'curah_hujan',
+    ]);
+    expect(Object.keys(response.data)).toEqual([
+      'id',
+      'judul',
+      'magnitude',
+      'kedalaman',
+      'local_datetime',
+      'time_zone',
+      'lokasi',
+      'kota_terdekat',
+      'latitude',
+      'longitude',
+      'berpotensi_tsunami',
+      'intensitas',
+      'deskripsi_teks',
+      'rekomendasi_teks',
+      'sumber_url',
+    ]);
+    expect(response.metadata).toMatchObject({
+      sumber: 'MAGMA Indonesia, PVMBG',
+      stale: false,
+      disclaimer: 'Aplikasi ini bukan kanal peringatan resmi PVMBG',
+    });
+    expect(Number.isNaN(Date.parse(response.metadata.fetched_at))).toBe(false);
   });
 
   it('keeps earthquake data available when Open-Meteo fails', async () => {
@@ -174,8 +219,18 @@ describe('KorelasiService', () => {
   it('returns a structured service error if MAGMA fails without cached data', async () => {
     magmaGet.mockRejectedValueOnce(new Error('upstream error'));
 
-    await expect(service.getKorelasi()).rejects.toBeInstanceOf(
-      ServiceUnavailableException,
-    );
+    try {
+      await service.getKorelasi();
+      throw new Error('Expected MAGMA failure to reject.');
+    } catch (error) {
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect((error as ServiceUnavailableException).getResponse()).toMatchObject(
+        {
+          statusCode: 503,
+          message: 'Data gempa MAGMA sementara tidak tersedia.',
+          code: 'MAGMA_DATA_UNAVAILABLE',
+        },
+      );
+    }
   });
 });
