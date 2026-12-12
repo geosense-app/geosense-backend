@@ -1,14 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   MagmaEarthquakeLatestPayload,
   mapMagmaEarthquakeLatest,
-} from './magma-earthquake.mapper';
+} from './magma-earthquake.mapper.js';
 
 describe('mapMagmaEarthquakeLatest', () => {
   const fixture = JSON.parse(
     readFileSync(
-      resolve(__dirname, '../../test/fixtures/earthquake-latest.json'),
+      new URL('./fixtures/earthquake-latest.json', import.meta.url),
       'utf8',
     ),
   ) as MagmaEarthquakeLatestPayload;

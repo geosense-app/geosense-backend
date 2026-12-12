@@ -1,18 +1,9 @@
 import { Transform } from 'class-transformer';
-import {
-  IsDefined,
-  IsNumber,
-  Max,
-  Min,
-  ValidateIf,
-} from 'class-validator';
+import { IsDefined, IsNumber, Max, Min, ValidateIf } from 'class-validator';
 
 function transformCoordinate(value: unknown): number | undefined {
   if (value === undefined) return undefined;
-  if (
-    typeof value !== 'string' &&
-    typeof value !== 'number'
-  ) {
+  if (typeof value !== 'string' && typeof value !== 'number') {
     return Number.NaN;
   }
   if (typeof value === 'string' && value.trim() === '') {

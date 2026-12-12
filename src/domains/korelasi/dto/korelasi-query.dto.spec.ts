@@ -1,5 +1,5 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common';
-import { KorelasiQueryDto } from './korelasi-query.dto';
+import { KorelasiQueryDto } from './korelasi-query.dto.js';
 
 describe('KorelasiQueryDto validation', () => {
   const validationPipe = new ValidationPipe({

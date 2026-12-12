@@ -1,8 +1,8 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { KorelasiQueryDto } from './dto/korelasi-query.dto';
-import { KorelasiService } from './korelasi.service';
+import { KorelasiQueryDto } from './dto/korelasi-query.dto.js';
+import { KorelasiService } from './korelasi.service.js';
 
-@Controller('korelasi')
+@Controller('api/v1/korelasi')
 export class KorelasiController {
   constructor(private readonly korelasiService: KorelasiService) {}
 
