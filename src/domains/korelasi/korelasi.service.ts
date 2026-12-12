@@ -1,16 +1,18 @@
 import { HttpService } from '@nestjs/axios';
-import {
-  Injectable,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom, timeout } from 'rxjs';
+import { MagmaHttpService } from '../../magma/http/magma-http.service.js';
+import {
+  EARTHQUAKE_ENDPOINTS,
+  EARTHQUAKE_TTL,
+} from '../geohazard/earthquake/earthquake.endpoints.js';
 import {
   mapMagmaEarthquakeLatest,
   MagmaEarthquakeLatestPayload,
   MappedEarthquakeResponse,
-} from './magma-earthquake.mapper';
-import { KorelasiQueryDto } from './dto/korelasi-query.dto';
+} from './magma-earthquake.mapper.js';
+import { KorelasiQueryDto } from './dto/korelasi-query.dto.js';
 
 interface OpenMeteoResponse {
   current?: {
@@ -39,7 +41,7 @@ export interface CurahHujanResponse {
   sumber_url: string;
   latitude: number | null;
   longitude: number | null;
-  keterangan?: string;
+  keterangan: string | null;
 }
 
 export type KorelasiResponse = MappedEarthquakeResponse & {
@@ -48,10 +50,6 @@ export type KorelasiResponse = MappedEarthquakeResponse & {
 
 @Injectable()
 export class KorelasiService {
-  private static readonly DEFAULT_MAGMA_BASE_URL =
-    'https://vsi.esdm.go.id/data/api';
-  private static readonly MIN_REQUEST_INTERVAL_MS = 3_000;
-  private static readonly REQUEST_TIMEOUT_MS = 10_000;
   private static readonly OPEN_METEO_URL =
     'https://api.open-meteo.com/v1/forecast';
   private static readonly OPEN_METEO_SOURCE_URL = 'https://open-meteo.com/';
@@ -71,11 +69,11 @@ export class KorelasiService {
     Promise<CurahHujanMeasurement | null>
   >();
   private requestInFlight?: Promise<MappedEarthquakeResponse>;
-  private lastUpstreamRequestAt?: number;
 
   constructor(
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
+    private readonly magma: MagmaHttpService,
   ) {
     const ttlSeconds = Number(
       this.configService.get<string>('RAIN_CACHE_TTL_SECONDS', '600'),
@@ -97,16 +95,9 @@ export class KorelasiService {
   }
 
   private async getEarthquakeData(): Promise<MappedEarthquakeResponse> {
-    const ttlSeconds = Number(
-      this.configService.get<string>('CACHE_TTL_SECONDS', '120'),
-    );
-    if (!Number.isSafeInteger(ttlSeconds) || ttlSeconds <= 0) {
-      throw new Error('CACHE_TTL_SECONDS must be a positive integer.');
-    }
-
     if (
       this.cached &&
-      Date.now() - this.cached.cachedAt < ttlSeconds * 1_000
+      Date.now() - this.cached.cachedAt < EARTHQUAKE_TTL.latest
     ) {
       return this.withStale(this.cached.response, false);
     }
@@ -120,7 +111,10 @@ export class KorelasiService {
         return this.withStale(this.cached.response, true);
       }
       throw new ServiceUnavailableException(
-        'Data gempa MAGMA sementara tidak tersedia.',
+        {
+          message: 'Data gempa MAGMA sementara tidak tersedia.',
+          code: 'MAGMA_DATA_UNAVAILABLE',
+        },
       );
     } finally {
       if (this.requestInFlight === request) {
@@ -140,11 +134,7 @@ export class KorelasiService {
   ): Promise<CurahHujanResponse> {
     const { lat, lon } = query;
     if (lat === undefined || lon === undefined) {
-      return this.unavailableRainfall(
-        null,
-        null,
-        'lokasi tidak tersedia',
-      );
+      return this.unavailableRainfall(null, null, 'lokasi tidak tersedia');
     }
 
     const cacheKey = `${lat.toFixed(2)}:${lon.toFixed(2)}`;
@@ -230,6 +220,7 @@ export class KorelasiService {
       sumber_url: KorelasiService.OPEN_METEO_SOURCE_URL,
       latitude,
       longitude,
+      keterangan: null,
     };
   }
 
@@ -252,41 +243,17 @@ export class KorelasiService {
   }
 
   private async fetchMagmaLatest(): Promise<MappedEarthquakeResponse> {
-    const token = this.configService.get<string>('MAGMA_TOKEN');
-    if (!token) {
-      throw new Error('MAGMA_TOKEN is not configured.');
-    }
-
-    const remainingInterval =
-      (this.lastUpstreamRequestAt ?? 0) +
-      KorelasiService.MIN_REQUEST_INTERVAL_MS -
-      Date.now();
-    if (remainingInterval > 0) {
-      await new Promise((resolve) => setTimeout(resolve, remainingInterval));
-    }
-
-    const baseUrl = this.configService
-      .get<string>(
-        'MAGMA_BASE_URL',
-        KorelasiService.DEFAULT_MAGMA_BASE_URL,
-      )
-      .replace(/\/+$/, '');
     const fetchedAt = new Date().toISOString();
-    this.lastUpstreamRequestAt = Date.now();
-    const response = await firstValueFrom(
-      this.httpService
-        .get<MagmaEarthquakeLatestPayload>(
-          `${baseUrl}/v2/earthquake-tsunami/latest`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        )
-        .pipe(timeout(KorelasiService.REQUEST_TIMEOUT_MS)),
+    const payload = await this.magma.get<MagmaEarthquakeLatestPayload>(
+      EARTHQUAKE_ENDPOINTS.latest,
+      { ttlMs: EARTHQUAKE_TTL.latest },
     );
 
-    if (response.data?.success !== true || !response.data.data) {
+    if (payload?.success !== true || !payload.data) {
       throw new Error('MAGMA returned an unsuccessful response.');
     }
 
-    return mapMagmaEarthquakeLatest(response.data, fetchedAt);
+    return mapMagmaEarthquakeLatest(payload, fetchedAt);
   }
 
   private withStale(

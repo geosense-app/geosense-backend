@@ -1,11 +1,9 @@
 // Queries Overpass for validated assembly-point data and caches results.
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { HttpService } from '@nestjs/axios';
-import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Cache } from 'cache-manager';
 import { firstValueFrom, timeout } from 'rxjs';
-import { TitikKumpulQueryDto } from './dto/titik-kumpul-query.dto';
+import { TitikKumpulQueryDto } from './dto/titik-kumpul-query.dto.js';
 
 interface OverpassElement {
   type: string;
@@ -23,29 +21,71 @@ export interface TitikKumpul {
   lng: number;
 }
 
+export interface TitikKumpulResponse {
+  data: TitikKumpul[];
+  attribution: string;
+  license: 'ODbL';
+}
+
 @Injectable()
 export class PanduanService {
   private static readonly OVERPASS_URL =
     'https://overpass-api.de/api/interpreter';
   private static readonly REQUEST_TIMEOUT_MS = 10_000;
 
+  private readonly cacheTtlMs: number;
+  private readonly cache = new Map<
+    string,
+    { response: TitikKumpulResponse; cachedAt: number }
+  >();
+  private readonly requestsInFlight = new Map<
+    string,
+    Promise<TitikKumpulResponse>
+  >();
+
   constructor(
     private readonly httpService: HttpService,
-    @Inject(CACHE_MANAGER) private readonly cache: Cache,
     private readonly configService: ConfigService,
-  ) {}
+  ) {
+    const ttlSeconds = Number(
+      this.configService.get<string>('CACHE_TTL_SECONDS', '120'),
+    );
+    if (!Number.isSafeInteger(ttlSeconds) || ttlSeconds <= 0) {
+      throw new Error('CACHE_TTL_SECONDS must be a positive integer.');
+    }
+    this.cacheTtlMs = ttlSeconds * 1_000;
+  }
 
-  async getTitikKumpul(query: TitikKumpulQueryDto) {
+  async getTitikKumpul(
+    query: TitikKumpulQueryDto,
+  ): Promise<TitikKumpulResponse> {
     const cacheKey = `assembly-points:${query.lat}:${query.lng}:${query.radius}`;
-    const cached = await this.cache.get<TitikKumpul[]>(cacheKey);
-    if (cached) {
-      return {
-        data: cached,
-        attribution: '© OpenStreetMap contributors',
-        license: 'ODbL',
-      };
+    const cached = this.cache.get(cacheKey);
+    if (cached && Date.now() - cached.cachedAt < this.cacheTtlMs) {
+      return cached.response;
+    }
+    if (cached) this.cache.delete(cacheKey);
+
+    let request = this.requestsInFlight.get(cacheKey);
+    if (!request) {
+      request = this.fetchTitikKumpul(query);
+      this.requestsInFlight.set(cacheKey, request);
     }
 
+    try {
+      const response = await request;
+      this.cache.set(cacheKey, { response, cachedAt: Date.now() });
+      return response;
+    } finally {
+      if (this.requestsInFlight.get(cacheKey) === request) {
+        this.requestsInFlight.delete(cacheKey);
+      }
+    }
+  }
+
+  private async fetchTitikKumpul(
+    query: TitikKumpulQueryDto,
+  ): Promise<TitikKumpulResponse> {
     const overpassQuery = [
       '[out:json][timeout:10];(',
       `node["emergency"="assembly_point"](around:${query.radius},${query.lat},${query.lng});`,
@@ -61,7 +101,9 @@ export class PanduanService {
             PanduanService.OVERPASS_URL,
             new URLSearchParams({ data: overpassQuery }).toString(),
             {
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+              },
             },
           )
           .pipe(timeout(PanduanService.REQUEST_TIMEOUT_MS)),
@@ -95,10 +137,6 @@ export class PanduanService {
         ];
       });
 
-      const ttlSeconds = Number(
-        this.configService.get<string>('CACHE_TTL_SECONDS', '120'),
-      );
-      await this.cache.set(cacheKey, points, ttlSeconds * 1_000);
       return {
         data: points,
         attribution: '© OpenStreetMap contributors',

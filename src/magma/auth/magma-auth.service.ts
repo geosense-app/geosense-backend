@@ -135,25 +135,31 @@ export class MagmaAuthService implements OnModuleInit {
   private handleLoginError(err: unknown): HttpException {
     const ax = err as AxiosError<{ message?: string }>;
     const status = ax.response?.status;
-    const message = ax.response?.data?.message ?? ax.message;
+    const code = ax.code ?? 'UNKNOWN';
+    const path = '/api/login/stakeholder';
 
     if (status === 401) {
       this.failedAttempts.push(Date.now());
       this.loginBlockedUntil = Date.now(); // gagal tidak menghabiskan jatah sukses
-      this.logger.error('Login MAGMA 401: app_id/secret_key tidak cocok.');
-      this.logger.error(`${ax.response}`);
+      this.logger.error(
+        `Login MAGMA gagal: status=${status} code=${code} path=${path}`,
+      );
       return new HttpException('Kredensial MAGMA tidak valid (401).', HttpStatus.BAD_GATEWAY);
     }
     if (status === 403) {
       this.failedAttempts.push(Date.now());
       this.loginBlockedUntil = Date.now();
-      this.logger.error('Login MAGMA 403: app_id dinonaktifkan atau kedaluwarsa.');
+      this.logger.error(
+        `Login MAGMA gagal: status=${status} code=${code} path=${path}`,
+      );
       return new HttpException('app_id MAGMA dinonaktifkan/kedaluwarsa (403).', HttpStatus.BAD_GATEWAY);
     }
     if (status === 429) {
       const retry = parseInt(String(ax.response?.headers?.['retry-after'] ?? '3600'), 10) || 3600;
       this.loginBlockedUntil = Date.now() + retry * 1000;
-      this.logger.warn(`Login MAGMA 429: tunggu ${retry} detik. ${message}`);
+      this.logger.warn(
+        `Login MAGMA gagal: status=${status} code=${code} path=${path}`,
+      );
       return new HttpException(
         { message: 'Limit login MAGMA tercapai.', retryAfterSeconds: retry },
         HttpStatus.SERVICE_UNAVAILABLE,
@@ -161,7 +167,9 @@ export class MagmaAuthService implements OnModuleInit {
     }
     // Error jaringan/5xx: jangan blokir 1 jam penuh, cukup 3 detik.
     this.loginBlockedUntil = Date.now() + 3000;
-    this.logger.error(`Login MAGMA gagal: ${message}`);
+    this.logger.error(
+      `Login MAGMA gagal: status=${status ?? 'none'} code=${code} path=${path}`,
+    );
     return new HttpException('Gagal menghubungi layanan login MAGMA.', HttpStatus.BAD_GATEWAY);
   }
 

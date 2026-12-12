@@ -5,6 +5,8 @@ import { MagmaModule } from './magma/magma.module.js';
 import { GeohazardModule } from './domains/geohazard/geohazard.module.js';
 import { GeospatialModule } from './domains/geospatial/geospatial.module.js';
 import { CapModule } from './domains/cap/cap.module.js';
+import { KorelasiModule } from './domains/korelasi/korelasi.module.js';
+import { PanduanModule } from './domains/panduan/panduan.module.js';
 
 @Module({
   imports: [
@@ -16,7 +18,9 @@ import { CapModule } from './domains/cap/cap.module.js';
     MagmaModule,
     GeohazardModule,
     GeospatialModule,
-    CapModule
+    CapModule,
+    KorelasiModule,
+    PanduanModule,
   ],
 })
 export class AppModule {}

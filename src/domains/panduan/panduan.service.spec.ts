@@ -1,37 +1,32 @@
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { HttpService } from '@nestjs/axios';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Cache } from 'cache-manager';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { of } from 'rxjs';
-import { TitikKumpulQueryDto } from './dto/titik-kumpul-query.dto';
-import { PanduanService } from './panduan.service';
+import { vi, type Mock } from 'vitest';
+import { TitikKumpulQueryDto } from './dto/titik-kumpul-query.dto.js';
+import { PanduanService } from './panduan.service.js';
 
-// Exercises Overpass filtering, response mapping, caching, and safe failures.
 describe('PanduanService', () => {
   let service: PanduanService;
   let module: TestingModule;
-  let post: jest.Mock;
-  let cache: { get: jest.Mock; set: jest.Mock };
+  let post: Mock;
+  let config: Record<string, string>;
+  let configGet: Mock;
 
   beforeEach(async () => {
-    post = jest.fn();
-    cache = {
-      get: jest.fn().mockResolvedValue(undefined),
-      set: jest.fn().mockResolvedValue(undefined),
-    };
+    post = vi.fn();
+    config = { CACHE_TTL_SECONDS: '120' };
+    configGet = vi.fn(
+      (key: string, defaultValue?: string) => config[key] ?? defaultValue,
+    );
     module = await Test.createTestingModule({
       providers: [
         PanduanService,
         { provide: HttpService, useValue: { post } },
-        { provide: CACHE_MANAGER, useValue: cache as unknown as Cache },
-        {
-          provide: ConfigService,
-          useValue: { get: jest.fn().mockReturnValue('5') },
-        },
+        { provide: ConfigService, useValue: { get: configGet } },
       ],
     }).compile();
     service = module.get<PanduanService>(PanduanService);
@@ -39,6 +34,7 @@ describe('PanduanService', () => {
 
   afterEach(async () => {
     await module.close();
+    vi.useRealTimers();
   });
 
   it('accepts numeric query strings only within coordinate and radius bounds', async () => {
@@ -57,7 +53,7 @@ describe('PanduanService', () => {
     await expect(validate(invalid)).resolves.toHaveLength(2);
   });
 
-  it('maps Overpass results and caches them with the configured TTL', async () => {
+  it('maps Overpass results and caches the response', async () => {
     post.mockReturnValue(
       of({
         data: {
@@ -79,10 +75,11 @@ describe('PanduanService', () => {
         },
       }),
     );
+    const query = { lat: -6, lng: 106, radius: 5000 };
 
-    await expect(
-      service.getTitikKumpul({ lat: -6, lng: 106, radius: 5000 }),
-    ).resolves.toEqual({
+    const response = await service.getTitikKumpul(query);
+
+    expect(response).toEqual({
       data: [
         {
           id: 'node/21',
@@ -95,13 +92,9 @@ describe('PanduanService', () => {
       attribution: '© OpenStreetMap contributors',
       license: 'ODbL',
     });
-
     expect(post.mock.calls[0][1]).toContain('emergency%22%3D%22assembly_point');
-    expect(cache.set).toHaveBeenCalledWith(
-      'assembly-points:-6:106:5000',
-      expect.any(Array),
-      5000,
-    );
+    await expect(service.getTitikKumpul(query)).resolves.toEqual(response);
+    expect(post).toHaveBeenCalledTimes(1);
   });
 
   it('returns an empty result without creating substitute points', async () => {
@@ -114,34 +107,24 @@ describe('PanduanService', () => {
     });
 
     expect(response.data).toEqual([]);
-    expect(cache.set).toHaveBeenCalledWith(
-      'assembly-points:-6:106:1000',
-      [],
-      5000,
-    );
+    expect(response.attribution).toBe('© OpenStreetMap contributors');
+    expect(response.license).toBe('ODbL');
   });
 
-  it('serves a cached response without calling Overpass again', async () => {
-    cache.get.mockResolvedValue([
-      { id: 'node/21', nama: null, lat: -6.2, lng: 106.8 },
-    ]);
+  it('expires cached Overpass responses after CACHE_TTL_SECONDS', async () => {
+    vi.useFakeTimers().setSystemTime(new Date('2026-12-12T00:00:00.000Z'));
+    post.mockReturnValue(of({ data: { elements: [] } }));
+    const query = { lat: -6, lng: 106, radius: 1000 };
 
-    const response = await service.getTitikKumpul({
-      lat: -6,
-      lng: 106,
-      radius: 1000,
-    });
+    await service.getTitikKumpul(query);
+    vi.advanceTimersByTime(120_001);
+    await service.getTitikKumpul(query);
 
-    expect(response.data).toHaveLength(1);
-    expect(post).not.toHaveBeenCalled();
+    expect(post).toHaveBeenCalledTimes(2);
   });
 
   it('hides upstream errors behind a safe service error', async () => {
-    post.mockReturnValue(
-      of({
-        data: null,
-      }),
-    );
+    post.mockReturnValue(of({ data: null }));
 
     await expect(
       service.getTitikKumpul({ lat: -6, lng: 106, radius: 1000 }),

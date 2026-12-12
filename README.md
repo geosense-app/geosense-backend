@@ -23,7 +23,24 @@
 
 ## Description
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+GeoSense backend APIs are organized as feature domains under `src/domains`.
+Korelasi and Panduan are part of the existing NestJS application, not separate
+services:
+
+| Feature | Source | Endpoint |
+| --- | --- | --- |
+| Korelasi | `src/domains/korelasi/` | `GET /api/v1/korelasi?lat=&lon=` |
+| Panduan | `src/domains/panduan/` | `GET /api/v1/panduan/titik-kumpul?lat=&lng=&radius=` |
+
+`src/app.module.ts` registers both feature modules. Korelasi reuses the shared
+MAGMA client; Panduan queries OpenStreetMap Overpass and caches assembly-point
+search results. The Flutter screens are not part of this backend repository.
+
+Run `pnpm install`, copy `.env.example` to `.env`, then use `pnpm run start:dev`
+to start the application. MAGMA credentials are configured with
+`MAGMA_APP_ID` and `MAGMA_SECRET_KEY`; do not commit real credentials.
+`CACHE_TTL_SECONDS` controls Panduan response caching, and
+`RAIN_CACHE_TTL_SECONDS` controls rainfall caching.
 
 ## Project setup
 
