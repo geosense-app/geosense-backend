@@ -11,5 +11,6 @@ import { LayersService } from './layers/layers.service.js';
   imports: [MagmaModule],
   controllers: [LocationController, WmsController, LayersController],
   providers: [LocationService, WmsService, LayersService],
+  exports: [LocationService],
 })
 export class GeospatialModule {}

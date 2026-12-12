@@ -31,4 +31,8 @@ export const configuration = () => ({
     ),
     timeoutMs: parseInt(process.env.MAGMA_HTTP_TIMEOUT_MS ?? '15000', 10) || 15000,
   },
+  keluarga: {
+    dataFile: process.env.KELUARGA_DATA_FILE ?? '.data/keluarga.json',
+    publicBaseUrl: (process.env.PUBLIC_BASE_URL ?? '').replace(/\/+$/, ''),
+  },
 });
