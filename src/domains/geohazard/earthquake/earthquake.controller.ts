@@ -1,5 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { EarthquakeService } from './earthquake.service.js';
+import { NearbyQueryDto } from './earthquake.dto.js';
 import { DateRangeSearchQueryDto, Page1QueryDto, UuidParamDto } from '../common/geohazard.dto.js';
 
 /** Kajian gempa bumi & potensi tsunami. Rute statis di atas `:id`. */
@@ -15,6 +16,12 @@ export class EarthquakeController {
   @Get('latest')
   latest() {
     return this.service.latest();
+  }
+
+  /** GET /geohazard/earthquake/nearby?lat=-6.2&lng=106.8 — dipanggil aplikasi mobile. */
+  @Get('nearby')
+  nearby(@Query() q: NearbyQueryDto) {
+    return this.service.nearby(q);
   }
 
   @Get('filter')
