@@ -30,7 +30,7 @@ export interface TitikKumpul {
 @Injectable()
 export class PanduanService {
   private static readonly OVERPASS_URL =
-    'https://overpass-api.de/api/interpreter';
+    'https://ovp.dresel.systems/api-as/interpreter';
   private static readonly REQUEST_TIMEOUT_MS = 10_000;
 
   constructor(
