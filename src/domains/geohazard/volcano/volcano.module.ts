@@ -20,5 +20,6 @@ import { HelicorderService } from './seismik/helicorder.service.js';
     HelicorderController,
   ],
   providers: [VarService, VenService, VonaService, VisualService, HelicorderService],
+  exports: [VarService, VenService],
 })
 export class VolcanoModule {}

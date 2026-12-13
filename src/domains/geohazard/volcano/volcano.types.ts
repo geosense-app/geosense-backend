@@ -141,3 +141,24 @@ export interface Helicorder {
     caption: null;
   };
 }
+
+export interface NearbyVolcano {
+  /** Kode gunung api MAGMA */
+  id: string;
+  /** `${kode}:${status}` agar perubahan status memicu notifikasi baru. */
+  dedupe_key: string;
+  nama: string;
+  /** Status resmi MAGMA (1 Normal, 2 Waspada, 3 Siaga, 4 Awas), diteruskan apa adanya. */
+  status: 1 | 2 | 3 | 4;
+  status_label: string;
+  latitude: number;
+  longitude: number;
+  elevation: number;
+  /** Waktu laporan VAR terakhir, apa adanya dari MAGMA. */
+  tanggal_laporan: string;
+  noticenumber: string;
+  rekomendasi: string;
+  url: string;
+  distance_km: number;
+  notification: import('../common/geohazard.types.js').NearbyNotification;
+}
