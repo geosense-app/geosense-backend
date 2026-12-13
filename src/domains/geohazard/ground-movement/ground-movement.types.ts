@@ -50,3 +50,28 @@ export interface GroundMovementDetail {
   rekomendasi: string[] | null;
   share: { url: string; description: string };
 }
+
+export interface NearbyGroundMovement {
+  id: string;
+  dedupe_key: string;
+  judul: string;
+  pelapor: string;
+  latitude: number;
+  longitude: number;
+  provinsi: string;
+  kabupaten_kota: string;
+  kecamatan: string;
+  kelurahan: string;
+  local_datetime: string;
+  time_zone: string;
+  iso_datetime: string;
+  /** Kutipan dari MAGMA (maks 300 karakter). */
+  deskripsi: string;
+  kerentanan: string | null;
+  /** null = masih dievaluasi tim lapangan */
+  rekomendasi: string | null;
+  url: string;
+  distance_km: number;
+  age_minutes: number;
+  notification: import('../common/geohazard.types.js').NearbyNotification;
+}

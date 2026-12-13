@@ -4,8 +4,9 @@ import {
   GROUND_MOVEMENT_ENDPOINTS as EP,
   GROUND_MOVEMENT_TTL as TTL,
 } from './ground-movement.endpoints.js';
-import { GroundMovementDetail, GroundMovementSummary } from './ground-movement.types.js';
-import { LinksMetaPage, Wrapped } from '../common/geohazard.types.js';
+import { GroundMovementDetail, GroundMovementSummary, NearbyGroundMovement } from './ground-movement.types.js';
+import { toNearbyGroundMovements } from './ground-movement.nearby.js';
+import { LinksMetaPage, NearbyCriteria, Wrapped } from '../common/geohazard.types.js';
 import { Page1QueryDto } from '../common/geohazard.dto.js';
 import { assertValidDateRange } from '../common/date-range.util.js';
 import { GroundMovementFilterQueryDto } from './ground-movement.dto.js';
@@ -43,5 +44,14 @@ export class GroundMovementService {
       },
       ttlMs: TTL.filter,
     });
+  }
+
+  /**
+   * Laporan gerakan tanah di sekitar pengguna, dari halaman 1 `list` (ber-cache).
+   * `latest` tidak dipakai: bentuk detailnya tidak memuat koordinat.
+   */
+  async nearbyEvents(c: NearbyCriteria): Promise<NearbyGroundMovement[]> {
+    const page = await this.list({ page: 1 });
+    return toNearbyGroundMovements(page.data ?? [], c);
   }
 }

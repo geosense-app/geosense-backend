@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { MagmaHttpService } from '../../../../magma/http/magma-http.service.js';
 import { VOLCANO_ENDPOINTS as EP, VOLCANO_TTL as TTL } from '../volcano.endpoints.js';
-import { FlatPage, LinksMetaPage, VarReport } from '../volcano.types.js';
+import { FlatPage, LinksMetaPage, NearbyVolcano, VarReport } from '../volcano.types.js';
+import { NearbyCriteria } from '../../common/geohazard.types.js';
+import { toNearbyVolcanoes } from '../common/volcano.nearby.js';
 import { assertDateRange } from '../common/date-range.util.js';
 import { Page1QueryDto, VolcanoFilterQueryDto } from '../common/volcano.dto.js';
 
@@ -34,5 +36,11 @@ export class VarService {
       query: { code: q.code, start_date: q.start_date, end_date: q.end_date, page: q.page ?? 1 },
       ttlMs: TTL.filter,
     });
+  }
+
+  /** Gunung api di sekitar pengguna dari laporan terbaru semua gunung (ber-cache 5 menit). */
+  async nearbyEvents(c: NearbyCriteria): Promise<NearbyVolcano[]> {
+    const all = await this.latestAll();
+    return toNearbyVolcanoes(Array.isArray(all) ? all : [], c);
   }
 }
